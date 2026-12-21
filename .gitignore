@@ -1,0 +1,33 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+
+# Ignore CSV and Excel files
+*.csv
+*.xlsx
+*.xls
+
+# Logs
+*.log
+logs/
+
+# Cache
+.pytest_cache/
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+
+# Ignore all CSV files
+*.csv
+
+# Ignore generated output
+code/output/code/.env
