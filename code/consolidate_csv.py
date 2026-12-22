@@ -17,10 +17,82 @@ INPUT_DIR = BASE_DIR / "output" / "sql_fetching_outputs"
 
 OUTPUT_DIR = BASE_DIR / "output" / "consolidated_csv"
 
-MASTER_DATASET = "yearly_steps"
+MASTER_DATASET = "user_details"
 
 USER_ID_COLUMN = "user_id"
 
+
+
+STRING_COLUMNS = [
+    "total_steps",
+    "distance_covered",
+    "calories_burned",
+    "hours_on_the_move",
+    "average_steps_per_day",
+    "biggest_movement_day_steps",
+    "biggest_movement_day_date",
+    "top_movement_month",
+    "workouts_completed",
+    "top_workout_month",
+    "vo2_max",
+    "vo2_max_category",
+    "vo2_max_annual_change",
+    "longest_sleep_duration",
+    "average_sleep_duration",
+    "best_sleep_score",
+    "average_sleep_score",
+    "sleep_schedule_status",
+    "vitality_index_score",
+    "vitality_index_band",
+    "persona_name",
+    "persona_code",
+    "persona_description",
+    "favourite_sport",
+    "total_workout_time"
+]
+
+INTEGER_STRING_COLUMNS = [
+    "workouts_completed",
+    "total_recoveries",
+    "best_sleep_score",
+    "average_sleep_score",
+    "activity_consistency_score",
+    "sleep_quality_consistency_score",
+    "sleep_schedule_consistency_score",
+    "hourly_mobility_consistency_score",
+    "cardio_fitness_check_score"
+]
+
+
+def convert_string_columns(df):
+
+    for col in STRING_COLUMNS:
+        if col in df.columns:
+            df[col] = df[col].apply(
+                lambda x: None if pd.isna(x) else str(x)
+            )
+
+    for col in INTEGER_STRING_COLUMNS:
+        if col in df.columns:
+
+            def format_integer(value):
+                if pd.isna(value):
+                    return None
+
+                try:
+                    number = float(value)
+
+                    if number.is_integer():
+                        return str(int(number))
+
+                    return str(number)
+
+                except (ValueError, TypeError):
+                    return str(value)
+
+            df[col] = df[col].apply(format_integer)
+
+    return df
 # --------------------------------------------------
 # Indian FOrmat Number 
 # --------------------------------------------------
@@ -397,13 +469,8 @@ def get_original_ranges():
 
     master_folder = INPUT_DIR / MASTER_DATASET
 
-    if not master_folder.exists():
-        raise FileNotFoundError(
-            f"Master folder not found: {master_folder}"
-        )
-
     pattern = re.compile(
-        r"^yearly_steps_(\d+)_(\d+)\.csv$"
+        r"^user_details_(\d+)_(\d+)\.csv$"
     )
 
     ranges = []
@@ -413,22 +480,14 @@ def get_original_ranges():
         match = pattern.match(file_path.name)
 
         if match:
-
             start_id = int(match.group(1))
             end_id = int(match.group(2))
-
             ranges.append((start_id, end_id))
 
     if not ranges:
         raise ValueError(
-            "No original user ID ranges found in yearly_steps folder. "
-            "Expected filenames like yearly_steps_1_500.csv"
+            "No user_details ID ranges found."
         )
-
-    print("\nOriginal user ID ranges detected:")
-
-    for start_id, end_id in ranges:
-        print(f"{start_id} - {end_id}")
 
     return ranges
 
@@ -736,27 +795,28 @@ def merge_user_range(
             )
         )
 
+    final_df = convert_string_columns(final_df)
     # --------------------------------------------------
     # VO2 CATEGORY VALIDATION
     # --------------------------------------------------
 
-    print("\nVO2 category validation:")
+    # print("\nVO2 category validation:")
 
-    validation_columns = [
-        "user_id",
-        "age",
-        "gender",
-        "latest_vo2_max",
-        "age_group",
-        "vo2_max_category"
-    ]
+    # validation_columns = [
+    #     "user_id",
+    #     "age",
+    #     "gender",
+    #     "latest_vo2_max",
+    #     "age_group",
+    #     "vo2_max_category"
+    # ]
 
-    available_columns = [
-        col for col in validation_columns
-        if col in final_df.columns
-    ]
+    # available_columns = [
+    #     col for col in validation_columns
+    #     if col in final_df.columns
+    # ]
 
-    print(final_df[available_columns].head(10))
+    # print(final_df[available_columns].head(10))
 
     return final_df
 

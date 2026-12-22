@@ -70,7 +70,28 @@ INSERT_COLUMNS = [
     "total_workout_time"
 ]
 
+# --------------------------------------------------
+# CSV TO MYSQL COLUMN MAPPING
+# --------------------------------------------------
 
+COLUMN_MAPPING = {
+    "total_distance": "distance_covered",
+    "total_calories": "calories_burned",
+    "avg_steps": "average_steps_per_day",
+    "most_active_day_steps": "biggest_movement_day_steps",
+    "most_active_date": "biggest_movement_day_date",
+    "max_steps_month": "top_movement_month",
+    "top_5_activities": "favourite_multisport_activities",
+    "latest_vo2_max": "vo2_max",
+    "sleep_rhythm": "sleep_schedule_status",
+    "vitality_index_avg": "vitality_index_score",
+    "vitality_index_category": "vitality_index_band",
+    "consistency_avg": "activity_consistency_score",
+    "hourly_mobility_avg": "hourly_mobility_consistency_score",
+    "sleep_quality_avg": "sleep_quality_consistency_score",
+    "sleep_schedule_avg": "sleep_schedule_consistency_score",
+    "wellness_personality": "persona_name"
+}
 # Columns that must contain valid JSON
 JSON_COLUMNS = {
     "favourite_multisport_activities",
@@ -78,7 +99,23 @@ JSON_COLUMNS = {
     "sports_explored"
 }
 
+def map_columns_to_mysql(df):
 
+    for source, target in COLUMN_MAPPING.items():
+
+        if source in df.columns:
+
+            if target in df.columns:
+                raise ValueError(
+                    f"Both source and target columns exist: "
+                    f"{source}, {target}"
+                )
+
+            df = df.rename(
+                columns={source: target}
+            )
+
+    return df
 # --------------------------------------------------
 # SQL VALUE CONVERSION
 # --------------------------------------------------
@@ -202,20 +239,20 @@ def validate_dataframe(df, file_path):
             f"NULL user_id found in {file_path.name}"
         )
 
-#    if df["user_code"].isna().any():
-#        raise ValueError(
-#            f"NULL user_code found in {file_path.name}"
-#        )
+    if df["user_code"].isna().any():
+        raise ValueError(
+            f"NULL user_code found in {file_path.name}"
+        )
 
     if df["user_id"].duplicated().any():
         raise ValueError(
             f"Duplicate user_id found in {file_path.name}"
         )
 
-#    if df["user_code"].duplicated().any():
-#        raise ValueError(
-#            f"Duplicate user_code found in {file_path.name}"
-#       )
+    if df["user_code"].duplicated().any():
+        raise ValueError(
+            f"Duplicate user_code found in {file_path.name}"
+        )
 
     missing_optional_columns = [
         column
@@ -318,6 +355,7 @@ def generate_sql_file(file_path):
         file_path,
         dtype={"user_code": "string"}
     )
+    df = map_columns_to_mysql(df)
 
     print(f"Records loaded: {len(df)}")
 
