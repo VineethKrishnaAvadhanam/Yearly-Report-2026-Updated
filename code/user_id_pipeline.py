@@ -5,17 +5,15 @@ import pandas as pd
 
 from datetime import datetime, timedelta
 
-from datetime import datetime, timedelta
-
 from utils.db_utils import get_db_connection
 
 from user_id_modules.config import (
     TABLES,
     OUTPUT_PATH,
     CONSOLIDATED_PATH,
-    MAPPING_PATH,
     create_output_directories
 )
+
 from user_id_modules.user_id_extractor import (
     extract_daily_user_ids
 )
@@ -250,93 +248,7 @@ def process_source(
         "distinct_users": distinct_users
     }
 
-# ============================================================
-# JOB 3: MERGE ALL SOURCES INTO ACTIVITY AVAILABILITY MAPPING
-# ============================================================
 
-
-def create_activity_mapping():
-
-    print("\n" + "=" * 60)
-    print("JOB 3: CREATING USER ACTIVITY AVAILABILITY MAPPING")
-    print("=" * 60)
-
-    activity_data = {}
-
-    # Read each source-level consolidated CSV
-    for folder_name in TABLES:
-
-        file_path = os.path.join(
-            CONSOLIDATED_PATH,
-            f"{folder_name}_distinct_user_ids.csv"
-        )
-
-        if not os.path.exists(file_path):
-            raise FileNotFoundError(
-                f"Consolidated file not found: {file_path}"
-            )
-
-        df = pd.read_csv(file_path)
-
-        if "user_id" not in df.columns:
-            raise ValueError(
-                f"user_id column missing in {file_path}"
-            )
-
-        activity_data[folder_name] = set(
-            df["user_id"].dropna()
-        )
-
-        print(
-            f"{folder_name}: "
-            f"{len(activity_data[folder_name])} users"
-        )
-
-    # Collect all distinct user IDs across sources
-    all_users = sorted(
-        set().union(*activity_data.values())
-    )
-
-    # Create final mapping DataFrame
-    mapping_df = pd.DataFrame({
-        "user_id": all_users
-    })
-
-    # Generate Boolean availability columns
-    for folder_name, user_ids in activity_data.items():
-
-        mapping_df[folder_name] = (
-            mapping_df["user_id"].isin(user_ids)
-        )
-
-    # Save final activity mapping in separate folder
-    os.makedirs(MAPPING_PATH, exist_ok=True)
-
-    output_file = os.path.join(
-        MAPPING_PATH,
-        "user_activity_availability.csv"
-    )
-
-    mapping_df.to_csv(
-        output_file,
-        index=False
-    )
-
-    print("\nActivity mapping completed.")
-    print(f"Total distinct users: {len(mapping_df)}")
-    print(f"Output file: {output_file}")
-
-    print("\nActivity availability summary:")
-
-    for folder_name in TABLES:
-        print(
-            f"{folder_name}: "
-            f"{mapping_df[folder_name].sum()} users"
-        )
-
-    print("=" * 60)
-
-    return mapping_df
 
 
 
@@ -344,6 +256,7 @@ def create_activity_mapping():
 # ============================================================
 # RUN COMPLETE PIPELINE
 # ============================================================
+
 def run_pipeline(start_date, end_date):
 
     connection = None
@@ -359,16 +272,10 @@ def run_pipeline(start_date, end_date):
         print(f"End date: {end_date}")
         print("=" * 60)
 
-        # ----------------------------------------------------
-        # STEP 1: CREATE OUTPUT DIRECTORIES
-        # ----------------------------------------------------
-
+        # STEP 1: Create output directories
         create_output_directories()
 
-        # ----------------------------------------------------
-        # STEP 2: ESTABLISH DATABASE CONNECTION
-        # ----------------------------------------------------
-
+        # STEP 2: Establish database connection
         connection = get_db_connection()
         cursor = connection.cursor()
 
@@ -376,11 +283,7 @@ def run_pipeline(start_date, end_date):
 
         results = []
 
-        # ----------------------------------------------------
-        # STEP 3: JOB 1 + JOB 2
-        # EXTRACT AND CONSOLIDATE EACH SOURCE
-        # ----------------------------------------------------
-
+        # STEP 3: Extract and consolidate each source
         for folder_name, config in TABLES.items():
 
             result = process_source(
@@ -394,58 +297,7 @@ def run_pipeline(start_date, end_date):
 
             results.append(result)
 
-        # ----------------------------------------------------
-        # STEP 4: JOB 3
-        # MERGE ALL SOURCE-LEVEL CONSOLIDATED CSV FILES
-        # ----------------------------------------------------
-
-        mapping_df = create_activity_mapping()
-
-        # ----------------------------------------------------
-        # STEP 5: SAVE FINAL MAPPING IN SEPARATE FOLDER
-        # ----------------------------------------------------
-
-        mapping_path = os.path.join(
-            OUTPUT_PATH,
-            "user_activity_mapping"
-        )
-
-        os.makedirs(
-            mapping_path,
-            exist_ok=True
-        )
-
-        output_file = os.path.join(
-            mapping_path,
-            "user_activity_availability.csv"
-        )
-
-        mapping_df.to_csv(
-            output_file,
-            index=False
-        )
-
-        # Verify final file
-        if not os.path.isfile(output_file):
-
-            raise RuntimeError(
-                "Final activity mapping CSV was not saved."
-            )
-
-        print("\n" + "=" * 60)
-        print("FINAL ACTIVITY MAPPING SAVED SUCCESSFULLY")
-        print("=" * 60)
-
-        print(f"Total distinct users: {len(mapping_df)}")
-        print(f"Total columns: {len(mapping_df.columns)}")
-        print(f"Columns: {mapping_df.columns.tolist()}")
-        print(f"File size: {os.path.getsize(output_file)} bytes")
-        print(f"Output file: {os.path.abspath(output_file)}")
-
-        # ----------------------------------------------------
-        # STEP 6: FINAL EXECUTION SUMMARY
-        # ----------------------------------------------------
-
+        # STEP 4: Execution summary
         duration = datetime.now() - start_time
 
         print("\n" + "=" * 60)
@@ -461,48 +313,19 @@ def run_pipeline(start_date, end_date):
                 f"Distinct users: {result['distinct_users']}"
             )
 
-        # ----------------------------------------------------
-        # STEP 7: ACTIVITY AVAILABILITY SUMMARY
-        # ----------------------------------------------------
-
-        print("\n" + "=" * 60)
-        print("FINAL ACTIVITY AVAILABILITY SUMMARY")
-        print("=" * 60)
-
-        for folder_name in TABLES:
-
-            available_users = int(
-                mapping_df[folder_name].sum()
-            )
-
-            unavailable_users = int(
-                (~mapping_df[folder_name]).sum()
-            )
-
-            print(
-                f"{folder_name.upper()} | "
-                f"Available: {available_users} | "
-                f"Unavailable: {unavailable_users}"
-            )
-
-        # ----------------------------------------------------
-        # STEP 8: PIPELINE EXECUTION DETAILS
-        # ----------------------------------------------------
-
         print("\n" + "=" * 60)
         print("PIPELINE EXECUTION DETAILS")
         print("=" * 60)
 
         print(f"Start date: {start_date}")
         print(f"End date: {end_date}")
-        print(f"Total distinct users: {len(mapping_df)}")
+        print(f"Sources processed: {len(results)}")
         print(f"Execution time: {duration}")
         print(f"Daily output: {OUTPUT_PATH}")
         print(f"Consolidated output: {CONSOLIDATED_PATH}")
-        print(f"Final mapping: {output_file}")
 
         print("\n" + "=" * 60)
-        print("PIPELINE COMPLETED SUCCESSFULLY")
+        print("USER ID EXTRACTION PIPELINE COMPLETED")
         print("=" * 60)
 
     except Exception as e:
@@ -524,8 +347,6 @@ def run_pipeline(start_date, end_date):
 
         print("\nDatabase connection closed.")
 
-    return mapping_df
-
 
 
 # ============================================================
@@ -539,13 +360,13 @@ def parse_arguments():
     )
 
     parser.add_argument(
-        "--start-date",
+        "--start_date",
         required=True,
         help="Start date in YYYY-MM-DD format"
     )
 
     parser.add_argument(
-        "--end-date",
+        "--end_date",
         required=True,
         help="End date in YYYY-MM-DD format"
     )

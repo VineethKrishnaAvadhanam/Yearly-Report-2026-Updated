@@ -367,6 +367,21 @@ def calculate_zone_percentages(details):
 # 7. VO2 MAX ANNUAL CHANGE
 # ============================================================
 
+# def fetch_vo2_max_annual_change(user_ids, connection):
+
+#     if not user_ids:
+#         return []
+
+#     placeholders = ",".join(["%s"] * len(user_ids))
+
+#     query = VO2_MAX_ANNUAL_CHANGE_QUERY.format(
+#         placeholders=placeholders
+#     )
+
+#     params = tuple(user_ids)
+
+#     return execute_query(query, params, connection)
+
 def fetch_vo2_max_annual_change(user_ids, connection):
 
     if not user_ids:
@@ -380,7 +395,40 @@ def fetch_vo2_max_annual_change(user_ids, connection):
 
     params = tuple(user_ids)
 
-    return execute_query(query, params, connection)
+    results = execute_query(query, params, connection)
+
+    # Debugging
+    df = pd.DataFrame(results)
+
+    print("\nVO2 DEBUG")
+    print("Total records:", len(df))
+
+    if not df.empty:
+
+        print(
+            "Negative VO2 changes:",
+            len(
+                df[
+                    pd.to_numeric(
+                        df["vo2_max_annual_change"],
+                        errors="coerce"
+                    ) < 0
+                ]
+            )
+        )
+
+        print(
+            df[
+                [
+                    "user_id",
+                    "first_vo2_max",
+                    "latest_vo2_max",
+                    "vo2_max_annual_change"
+                ]
+            ].head(20).to_string(index=False)
+        )
+
+    return results
 
 
 # ============================================================
