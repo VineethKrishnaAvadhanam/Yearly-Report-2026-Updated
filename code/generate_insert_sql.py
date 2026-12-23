@@ -115,7 +115,12 @@ JSON_COLUMNS = {
     "favourite_multisport_activities",
     "heart_rate_zones",
 }
-
+COMMA_FORMAT_COLUMNS = {
+    "total_steps",
+    "calories_burned",
+    "average_steps_per_day",
+    "biggest_movement_day_steps",
+}
 
 # ============================================================
 # NULL CHECK
@@ -302,7 +307,41 @@ def escape_sql_string(value):
 
     return f"'{value}'"
 
+def format_integer_string(value):
+    """Format integer values using Indian comma separators."""
+    if is_null(value):
+        return None
 
+    try:
+        number = float(str(value).replace(",", "").strip())
+
+        if not math.isfinite(number):
+            return None
+
+        return f"{int(round(number)):,}".replace(",", "TEMP").replace(
+            "TEMP", ","
+        ) if False else format_indian_integer(int(round(number)))
+
+    except (ValueError, TypeError, OverflowError):
+        return str(value).strip()
+
+
+def format_indian_integer(number):
+    """Format an integer using Indian numbering: 1,00,000."""
+    number = str(abs(number))
+
+    if len(number) <= 3:
+        return number
+
+    last_three = number[-3:]
+    remaining = number[:-3]
+
+    groups = []
+    while remaining:
+        groups.insert(0, remaining[-2:])
+        remaining = remaining[:-2]
+
+    return ",".join(groups + [last_three])
 # ============================================================
 # JSON CONVERSION
 # ============================================================
@@ -364,52 +403,32 @@ def convert_sql_value(value, column_name):
     if is_null(value):
         return "NULL"
 
-    # user_id is the only numeric INSERT field
     if column_name == "user_id":
+        return str(int(value))
 
+    if column_name in JSON_COLUMNS:
+        return convert_json_value(value, column_name)
+
+    # Format VO2 Max values
+    if column_name in {"vo2_max", "vo2_max_annual_change"}:
         try:
-            numeric_value = float(value)
+            number = float(str(value).replace(",", "").strip())
+
+            if not math.isfinite(number):
+                return "NULL"
+
+            # Convert zero to SQL NULL only for annual change
+            if column_name == "vo2_max_annual_change" and number == 0:
+                return "NULL"
+
+            value = f"{number:g}"
 
         except (ValueError, TypeError):
+            value = str(value).strip()
 
-            raise ValueError(
-                f"Invalid user_id: {value}"
-            )
-
-        if not math.isfinite(numeric_value):
-
-            raise ValueError(
-                f"Invalid user_id: {value}"
-            )
-
-        if not numeric_value.is_integer():
-
-            raise ValueError(
-                f"user_id must be an integer: {value}"
-            )
-
-        user_id = int(numeric_value)
-
-        if user_id < 0 or user_id > 4294967295:
-
-            raise ValueError(
-                f"user_id outside MySQL INT UNSIGNED range: {value}"
-            )
-
-        return str(user_id)
-
-    # JSON columns
-    if column_name in JSON_COLUMNS:
-
-        return convert_json_value(
-            value,
-            column_name
-        )
-
-    # Normalize numeric VARCHAR values
-    if column_name in NUMERIC_STRING_COLUMNS:
-
-        value = normalize_numeric_string(value)
+    # Format columns with Indian comma separators
+    if column_name in COMMA_FORMAT_COLUMNS:
+        value = format_integer_string(value)
 
         if value is None:
             return "NULL"

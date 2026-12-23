@@ -1330,7 +1330,9 @@ def merge_user_range(
         "hourly_mobility_avg",
         "sleep_quality_avg",
         "sleep_schedule_avg",
-        "ai_score_avg"
+        "ai_score_avg",
+        "vo2_max",
+        "vo2_max_annual_change"
     ]
 
     for col in cols:
